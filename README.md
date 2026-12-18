@@ -1,21 +1,19 @@
-# Eksperimen Catur
+# Eksperimen-Catur
 
-Eksperimen engine dan proyek catur.
+Eksperimen engine catur dengan target port Rust dari **Stockfish 19 Lite single-threaded**.
 
-## Engine yang tersedia
+## Engine
 
-### Stockfish.js 19 Lite (baseline)
-- engine/stockfish-19-lite-single.js
-- engine/stockfish-19-lite-single.wasm
-- Build WebAssembly single-threaded dari upstream Stockfish.js 19.0.2.
-- Lisensi upstream: GPL-3.0.
+- `engine/stockfish-19-lite-single.js` dan `.wasm`: build referensi upstream Stockfish.js 19.0.2 Lite, dipertahankan untuk differential testing.
+- `rust-engine/`: proyek **Stockfish 19 Lite - Rust Version**, masih dalam tahap porting. Belum setara fitur maupun kekuatan dengan engine referensi.
 
-### Rust Search Engine (eksperimental)
-Lihat rust-engine/README.md. Ini implementasi engine UCI mandiri dalam Rust untuk eksperimen algoritma pencarian, bukan konversi resmi atau port setara Stockfish 19. Stockfish.js tetap disimpan sebagai baseline pembanding.
+Lihat [`rust-engine/PORTING_STATUS.md`](rust-engine/PORTING_STATUS.md) untuk source pin yang tepat, status modul, dan roadmap porting.
 
-## Sumber upstream
-- https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2
-- https://github.com/official-stockfish/Stockfish
+## Upstream
 
-## Lisensi
-Lihat LICENSES/Stockfish-COPYING.txt untuk lisensi Stockfish yang didistribusikan di repository ini. Implementasi Rust eksperimental mengikuti GPL-3.0-or-later.
+- https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+- https://github.com/official-stockfish/Stockfish/tree/sf_19
+
+## License
+
+Stockfish upstream is GPL-3.0. See `LICENSES/Stockfish-COPYING.txt`. The Rust port is GPL-3.0-or-later.

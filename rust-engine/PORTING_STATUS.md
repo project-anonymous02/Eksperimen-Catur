@@ -1,0 +1,61 @@
+# Stockfish 19 Lite - Rust Version: port status
+
+**Status: early development port, not feature- or strength-equivalent yet.**
+
+This project targets a Rust reimplementation of the *Lite, single-threaded* Stockfish.js 19 engine. The name describes the target and project direction; it does not imply endorsement by or affiliation with the Stockfish developers.
+
+## Exact upstream target
+
+| Component | Pinned source |
+|---|---|
+| Stockfish.js release | `nmrugg/stockfish.js` tag `v19.0.2`, commit `6ab3d63f7fe06d609b113f1caff2eac039542843` |
+| Stockfish core | `official-stockfish/Stockfish` tag `sf_19`, commit `edb0d9db6731067ec50ce619ff372b463bc4dd5d` |
+| Lite-specific engine changes | Stockfish.js release notes identify `sscg13` commit `f5e5c633dd0c9c0efd1d1266f441ea5929b043c1` |
+| Reference build | `engine/stockfish-19-lite-single.js` + `engine/stockfish-19-lite-single.wasm` |
+
+The Lite build is not simply the full engine with a smaller executable: it uses a much smaller NNUE network and Lite-specific source changes. The reference engine must therefore remain available for differential tests until the Rust port reproduces its behavior.
+
+## Current Rust implementation
+
+### Implemented in Rust
+
+- UCI process shell and asynchronous stop handling.
+- Iterative deepening, negamax alpha-beta, PVS, aspiration windows, LMR and quiescence search.
+- Hash-based transposition table and killer-move ordering.
+- Foundational Rust types: `Color`, `Piece`, `Square`, compact 16-bit `Move`, and `Bitboard`.
+- Unit tests for square parsing, move encoding, bitboard shifts, perft, UCI move validation, mate-in-one, and mate-score TT normalization.
+
+### Not yet ported from Stockfish 19 Lite
+
+- Stockfish's `Position` state model, incremental Zobrist keys, castling/en-passant state and repetition handling.
+- Stockfish's full legal move generator, attack tables, move picker and history/countermove heuristics.
+- The Lite NNUE architecture, network file parser, feature transformer, accumulator, and inference kernels.
+- Stockfish's production search stack, time manager, threading model, and complete UCI option behavior.
+
+The current search executable still uses the Rust `chess` crate for board rules and a simplified material/positional evaluator. It is an independent early implementation, not a faithful translation of Stockfish's search or NNUE. **Do not compare its playing strength to Stockfish 19 Lite as if they were equivalent.**
+
+## Porting milestones
+
+1. **Rust foundation** - primitive types, packed moves, bitboards, and correctness tests. (In progress; foundational types and bitboard are present.)
+2. **Position core** - port board state, attacks, make/unmake, legal moves, castling, en passant, hashing, and repetition.
+3. **Lite NNUE** - reproduce the exact Lite network architecture and inference, including accumulator updates; validate evaluations against the reference engine.
+4. **Search parity** - port move ordering, pruning, extensions, transposition-table semantics, time management, and UCI behavior.
+5. **Performance and strength validation** - compare identical positions and time controls, then run large paired-game tests.
+
+A milestone is not complete merely because it compiles. It must pass targeted regression tests and differential checks against the pinned reference build.
+
+## Validation rules
+
+- `cargo fmt --all`
+- `cargo test --release`
+- `cargo clippy --all-targets -- -D warnings`
+- Perft on standard test positions, including castling, promotions, checks, and en passant.
+- Differential UCI tests against the exact Stockfish.js 19.0.2 Lite single-threaded reference.
+- Strength claims require paired-game testing; nodes per second alone is not a measure of playing strength.
+
+## License and attribution
+
+The upstream Stockfish and Stockfish.js engine code is GPL-3.0. The corresponding license is included at `../LICENSES/Stockfish-COPYING.txt`. This Rust implementation is distributed under GPL-3.0-or-later. See the upstream projects for authorship and full source history:
+
+- https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+- https://github.com/official-stockfish/Stockfish/tree/sf_19

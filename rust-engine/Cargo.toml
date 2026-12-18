@@ -1,8 +1,8 @@
 [package]
-name = "eksperimen-catur-rust"
+name = "stockfish-19-lite-rust"
 version = "0.1.0"
 edition = "2021"
-description = "Experimental Rust UCI chess engine with iterative deepening and alpha-beta search"
+description = "Experimental Rust reimplementation of Stockfish 19 Lite (work in progress)"
 license = "GPL-3.0-or-later"
 
 [dependencies]

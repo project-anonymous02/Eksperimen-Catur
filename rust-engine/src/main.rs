@@ -33,6 +33,20 @@ struct Searcher {
     aborted: bool,
 }
 
+#[inline]
+fn score_to_tt(score: i32, ply: usize) -> i32 {
+    if score > MATE - MAX_PLY as i32 { score + ply as i32 }
+    else if score < -MATE + MAX_PLY as i32 { score - ply as i32 }
+    else { score }
+}
+
+#[inline]
+fn score_from_tt(score: i32, ply: usize) -> i32 {
+    if score > MATE - MAX_PLY as i32 { score - ply as i32 }
+    else if score < -MATE + MAX_PLY as i32 { score + ply as i32 }
+    else { score }
+}
+
 impl Searcher {
     fn new(hash_mb: usize, stop: Arc<AtomicBool>) -> Self {
         let max_entries = (hash_mb.saturating_mul(1024 * 1024) / 64).clamp(10_000, 2_000_000);
@@ -130,6 +144,11 @@ impl Searcher {
     }
 
     fn quiescence(&mut self, board: &Board, mut alpha: i32, beta: i32, ply: usize) -> i32 {
+        match board.status() {
+            BoardStatus::Checkmate => return -MATE + ply as i32,
+            BoardStatus::Stalemate => return 0,
+            BoardStatus::Ongoing => {}
+        }
         if ply >= MAX_PLY - 1 { return Self::evaluate(board); }
         if self.should_stop() { return 0; }
         let in_check = board.checkers().popcnt() > 0;
@@ -167,10 +186,11 @@ impl Searcher {
         let tt_move = tt_entry.and_then(|entry| entry.best);
         if let Some(entry) = tt_entry {
             if entry.depth >= depth {
+                let tt_score = score_from_tt(entry.score, ply);
                 match entry.bound {
-                    Bound::Exact => return entry.score,
-                    Bound::Lower if entry.score >= beta => return entry.score,
-                    Bound::Upper if entry.score <= alpha => return entry.score,
+                    Bound::Exact => return tt_score,
+                    Bound::Lower if tt_score >= beta => return tt_score,
+                    Bound::Upper if tt_score <= alpha => return tt_score,
                     _ => {}
                 }
             }
@@ -213,7 +233,7 @@ impl Searcher {
         let bound = if best_score <= original_alpha { Bound::Upper }
             else if best_score >= beta { Bound::Lower } else { Bound::Exact };
         if self.tt.len() >= self.max_entries { self.tt.clear(); }
-        self.tt.insert(key, Entry { depth, score: best_score, bound, best: best_move });
+        self.tt.insert(key, Entry { depth, score: score_to_tt(best_score, ply), bound, best: best_move });
         best_score
     }
 
@@ -331,8 +351,9 @@ fn main() {
         let args: Vec<&str> = parts.collect();
         match command {
             "uci" => {
-                println!("id name Eksperimen Rust Chess 0.1");
-                println!("id author project-anonymous02");
+                println!("id name Stockfish 19 Lite - Rust Version (WIP)");
+                println!("id author project-anonymous02; independent Rust port project");
+                println!("info string Development port; full Stockfish 19 Lite feature parity is not yet implemented.");
                 println!("option name Hash type spin default 32 min 1 max 2048");
                 println!("option name Move Overhead type spin default 30 min 0 max 5000");
                 println!("option name Threads type spin default 1 min 1 max 1");
@@ -417,6 +438,25 @@ mod tests {
         let best = searcher.find_best_move(&board, Limits { max_depth: 2, deadline: None }).unwrap();
         let child = board.make_move_new(best);
         assert_eq!(child.status(), BoardStatus::Checkmate);
+    }
+
+
+    #[test]
+    fn mate_scores_are_normalized_across_ply_for_transposition_table() {
+        let winning = MATE - 7;
+        let losing = -MATE + 7;
+        assert_eq!(score_from_tt(score_to_tt(winning, 3), 3), winning);
+        assert_eq!(score_from_tt(score_to_tt(losing, 5), 5), losing);
+        assert_eq!(score_from_tt(score_to_tt(125, 4), 4), 125);
+    }
+
+    #[test]
+    fn quiescence_recognizes_stalemate_as_draw() {
+        let board = Board::from_str("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1").unwrap();
+        assert_eq!(board.status(), BoardStatus::Stalemate);
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut searcher = Searcher::new(8, stop);
+        assert_eq!(searcher.quiescence(&board, -INF, INF, 0), 0);
     }
 
     #[test]
