@@ -8,12 +8,12 @@ This project targets a Rust reimplementation of the *Lite, single-threaded* Stoc
 
 | Component | Pinned source |
 |---|---|
-| Stockfish.js release | `nmrugg/stockfish.js` tag `v19.0.2`, commit `6ab3d63f7fe06d609b113f1caff2eac039542843` |
+| Stockfish.js release | `nmrugg/stockfish.js` tag `v19.0.1`, commit `0d5dd7944f88c817c07a26bc4fb1905d5f9c46d6` |
 | Stockfish core | `official-stockfish/Stockfish` tag `sf_19`, commit `edb0d9db6731067ec50ce619ff372b463bc4dd5d` |
-| Lite-specific engine changes | Stockfish.js release notes identify `sscg13` commit `f5e5c633dd0c9c0efd1d1266f441ea5929b043c1` |
+| Lite NNUE network | `nn-61e7af4bb97d.nnue`, credited in the upstream wrapper to Chris Bao (`sscg13`); SHA-256 `61e7af4bb97d51eeeb25d322916f86513b5cd3a827ce189c98c6e31946f99e5b` |
 | Reference build | `engine/stockfish-19-lite-single.js` + `engine/stockfish-19-lite-single.wasm` |
 
-The Lite build is not simply the full engine with a smaller executable: it uses a much smaller NNUE network and Lite-specific source changes. The reference engine must therefore remain available for differential tests until the Rust port reproduces its behavior.
+The checked-in wrapper identifies the exact Lite network as `nn-61e7af4bb97d`. The Rust port must reproduce the Stockfish.js v19.0.1 build configuration and this network, not silently substitute the full 98 MB Stockfish network. The reference engine must remain available for differential tests until the Rust port reproduces its behavior.
 
 ## Current Rust implementation
 
@@ -24,14 +24,14 @@ The Lite build is not simply the full engine with a smaller executable: it uses 
 - Hash-based transposition table and killer-move ordering.
 - Foundational Rust types: `Color`, `Piece`, `Square`, compact 16-bit `Move`, and `Bitboard`.
 - Rust attack generation for pawns, knights, kings, rooks, bishops, and queens, with blocker-aware sliding rays. This is a correctness-first ray implementation, not yet Stockfish magic-bitboard tables.
-- A native Rust `Position` model with FEN parsing/serialization, side-to-move, castling/en-passant state, legal move filtering, make/unmake, deterministic position hashing, and perft regression tests. This is a first correctness core, not yet Stockfish’s optimized `Position` implementation.
+- A native Rust `Position` model with FEN parsing/serialization, side-to-move, castling/en-passant state, legal move filtering, make/unmake, deterministic full-recompute position hashing (not yet Stockfish Zobrist), and perft regression tests. This is a first correctness core, not yet Stockfish’s optimized `Position` implementation.
 - Unit tests for square parsing, move encoding, bitboard shifts, perft, UCI move validation, mate-in-one, and mate-score TT normalization.
 
 ### Not yet ported from Stockfish 19 Lite
 
-- Stockfish's `Position` state model, incremental Zobrist keys, castling/en-passant state and repetition handling.
+- Stockfish's exact `Position` state model, incremental Zobrist keys, repetition handling, and optimized make/unmake internals. The Rust prototype currently recomputes a deterministic hash and does not implement repetition detection.
 - Stockfish's optimized legal move generator, magic/pext attack tables, move picker and history/countermove heuristics. The new Position module is a correctness-first independent implementation, not a translation of Stockfish internals.
-- The Lite NNUE architecture, network file parser, feature transformer, accumulator, and inference kernels.
+- The Lite NNUE architecture, network file parser, feature transformer, accumulator, and inference kernels. The exact 1,166,381-byte reference network is now preserved under `networks/`.
 - Stockfish's production search stack, time manager, threading model, and complete UCI option behavior.
 
 The current search executable still uses the Rust `chess` crate for board rules and a simplified material/positional evaluator. It is an independent early implementation, not a faithful translation of Stockfish's search or NNUE. **Do not compare its playing strength to Stockfish 19 Lite as if they were equivalent.**
@@ -52,12 +52,12 @@ A milestone is not complete merely because it compiles. It must pass targeted re
 - `cargo test --release`
 - `cargo clippy --all-targets -- -D warnings`
 - Perft on standard test positions, including castling, promotions, checks, and en passant.
-- Differential UCI tests against the exact Stockfish.js 19.0.2 Lite single-threaded reference.
+- Differential UCI tests against the exact Stockfish.js 19.0.1 Lite single-threaded reference.
 - Strength claims require paired-game testing; nodes per second alone is not a measure of playing strength.
 
 ## License and attribution
 
 The upstream Stockfish and Stockfish.js engine code is GPL-3.0. The corresponding license is included at `../LICENSES/Stockfish-COPYING.txt`. This Rust implementation is distributed under GPL-3.0-or-later. See the upstream projects for authorship and full source history:
 
-- https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+- https://github.com/nmrugg/stockfish.js/tree/v19.0.1
 - https://github.com/official-stockfish/Stockfish/tree/sf_19

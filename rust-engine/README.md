@@ -1,22 +1,17 @@
 # Stockfish 19 Lite - Rust Version
 
-**Development port / work in progress.** This crate is the Rust reimplementation track for the Stockfish.js 19 Lite single-threaded engine. It is not yet feature- or strength-equivalent to the upstream engine.
+**Status: active port, not yet feature- or strength-equivalent.** This crate is the Rust reimplementation track for Stockfish.js 19.0.1 Lite, single-threaded. The pinned C++/WASM build remains available as the reference engine.
 
-See [PORTING_STATUS.md](PORTING_STATUS.md) for exact upstream pins, completed Rust components, missing subsystems, validation requirements, and the porting roadmap.
+See [PORTING_STATUS.md](PORTING_STATUS.md) for exact source revisions, the small NNUE asset, implementation status, and parity requirements.
 
-## Build and run
+## Build
 
-Requires stable Rust. Build optimized code for performance measurements:
+Requires stable Rust:
 
     cargo build --release
-    ./target/release/stockfish-19-lite-rust
+    cargo run --release
 
-Example UCI session:
-
-    uci
-    isready
-    position startpos moves e2e4 e7e5
-    go depth 8
+The current UCI executable still uses the transitional `chess` crate search path. The native `stockfish::Position` module is a separate Rust rules-core under active integration and validation; do not interpret this build as a completed Stockfish port.
 
 ## Tests
 
@@ -24,4 +19,6 @@ Example UCI session:
     cargo test --release
     cargo clippy --all-targets -- -D warnings
 
-The current engine is an early Rust implementation with a simplified evaluator. The pinned Stockfish.js Lite build remains the reference oracle until the Rust position, NNUE, and search subsystems achieve parity.
+## Reference network
+
+`networks/nn-61e7af4bb97d.nnue` is the exact 1,166,381-byte Lite network named in the Stockfish.js wrapper. Its SHA-256 is recorded in `networks/SHA256SUMS`. It is preserved for the NNUE loader port; the current Rust executable does not yet load or evaluate it.

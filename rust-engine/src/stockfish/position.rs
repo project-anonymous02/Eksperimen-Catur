@@ -1,7 +1,6 @@
 use super::attacks::{bishop_attacks, king_attacks, knight_attacks, pawn_attacks, queen_attacks, rook_attacks};
 use super::bitboard::Bitboard;
 use super::types::{Color, Move, Piece, Square};
-use std::str::FromStr;
 
 const WK: u8 = 1;
 const WQ: u8 = 2;
