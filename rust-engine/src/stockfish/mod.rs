@@ -1,2 +1,3 @@
 pub mod attacks;
-pub mod bitboard;\npub mod types;\n
+pub mod bitboard;
+pub mod types;
