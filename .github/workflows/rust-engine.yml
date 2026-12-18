@@ -1,0 +1,34 @@
+name: Rust engine CI
+
+on:
+  push:
+    paths:
+      - "rust-engine/**"
+      - ".github/workflows/rust-engine.yml"
+  pull_request:
+    paths:
+      - "rust-engine/**"
+      - ".github/workflows/rust-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        working-directory: rust-engine
+        run: cargo fmt --all -- --check
+      - name: Tests (optimized)
+        working-directory: rust-engine
+        run: cargo test --release
+      - name: Clippy
+        working-directory: rust-engine
+        run: cargo clippy --all-targets -- -D warnings

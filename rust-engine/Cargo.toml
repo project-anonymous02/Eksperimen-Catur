@@ -1,0 +1,19 @@
+[package]
+name = "eksperimen-catur-rust"
+version = "0.1.0"
+edition = "2021"
+description = "Experimental Rust UCI chess engine with iterative deepening and alpha-beta search"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+chess = "3.2.0"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.bench]
+inherits = "release"
