@@ -19,8 +19,8 @@ The checked-in wrapper identifies the exact Lite network as `nn-61e7af4bb97d`. T
 
 ### Implemented in Rust
 
-- UCI process shell and asynchronous stop handling.
-- Iterative deepening, negamax alpha-beta, PVS, aspiration windows, LMR and quiescence search.
+- UCI process shell and asynchronous stop handling, now using the native Rust `Position`/`Move` core rather than the `chess` crate.
+- Iterative deepening, negamax alpha-beta, PVS, aspiration windows, LMR and quiescence search operating on the native Position model.
 - Hash-based transposition table and killer-move ordering.
 - Foundational Rust types: `Color`, `Piece`, `Square`, compact 16-bit `Move`, and `Bitboard`.
 - Rust attack generation for pawns, knights, kings, rooks, bishops, and queens, with blocker-aware sliding rays. This is a correctness-first ray implementation, not yet Stockfish magic-bitboard tables.
@@ -34,12 +34,12 @@ The checked-in wrapper identifies the exact Lite network as `nn-61e7af4bb97d`. T
 - The Lite NNUE weight decoder, feature transformer, accumulator, feature extraction, and inference kernels. The exact 1,166,381-byte network is preserved under `networks/`, and its container/version/network/transformer headers are validated in Rust; the actual tensor payload is not yet decoded or evaluated.
 - Stockfish's production search stack, time manager, threading model, and complete UCI option behavior.
 
-The current search executable still uses the Rust `chess` crate for board rules and a simplified material/positional evaluator. It is an independent early implementation, not a faithful translation of Stockfish's search or NNUE. **Do not compare its playing strength to Stockfish 19 Lite as if they were equivalent.**
+The current search executable now uses the in-repository native Rust Position and legal-move code, with a simplified material/positional evaluator. The search is still an independent early implementation, not a faithful translation of Stockfish's search heuristics or NNUE. **Do not compare its playing strength to Stockfish 19 Lite as if they were equivalent.**
 
 ## Porting milestones
 
 1. **Rust foundation** - primitive types, packed moves, bitboards, attack generation, position state, make/unmake, and correctness tests. (Partially implemented; native position core exists, but broader perft and differential validation are still required.)
-2. **Position core** - port board state, attacks, make/unmake, legal moves, castling, en passant, hashing, and repetition.
+2. **Position core** - port board state, attacks, make/unmake, legal moves, castling, en passant, hashing, and repetition. (Native board rules and legal moves now power the UCI/search executable; Stockfish-equivalent incremental hashing, repetition, and optimized movegen remain outstanding.)
 3. **Lite NNUE** - finish decoding the exact Lite network layers, reproduce feature extraction and accumulator updates, implement inference; validate evaluations against the reference engine.
 4. **Search parity** - port move ordering, pruning, extensions, transposition-table semantics, time management, and UCI behavior.
 5. **Performance and strength validation** - compare identical positions and time controls, then run large paired-game tests.

@@ -93,6 +93,7 @@ impl Position {
 
     #[inline] pub const fn side_to_move(&self) -> Color { self.side_to_move }
     #[inline] pub const fn hash(&self) -> u64 { self.hash }
+    #[inline] pub const fn en_passant(&self) -> Option<Square> { self.en_passant }
     #[inline] pub fn piece_at(&self, square: Square) -> Option<(Color, Piece)> { self.board[square.index() as usize] }
     #[inline] pub fn occupied(&self) -> Bitboard { let mut b=0; for (i,p) in self.board.iter().enumerate() { if p.is_some() { b |= 1u64 << i; } } Bitboard(b) }
     pub fn king_square(&self, color: Color) -> Square { self.board.iter().enumerate().find_map(|(i,p)| if *p==Some((color,Piece::King)){Square::new(i as u8)}else{None}).expect("validated position has a king") }

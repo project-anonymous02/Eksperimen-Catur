@@ -11,7 +11,7 @@ Requires stable Rust:
     cargo build --release
     cargo run --release
 
-The current UCI executable still uses the transitional `chess` crate search path. The native `stockfish::Position` module is a separate Rust rules-core under active integration and validation; do not interpret this build as a completed Stockfish port.
+The UCI executable and search now run on the in-repository native Rust `stockfish::Position` and `Move` implementation; the transitional `chess` crate dependency has been removed. The evaluator is still simplified, and Stockfish Lite NNUE inference and search parity are not complete.
 
 ## Tests
 
