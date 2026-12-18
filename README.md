@@ -10,6 +10,12 @@ Porting project for **Stockfish 19 Lite single-threaded** from Stockfish.js/C++ 
 
 See [`rust-engine/PORTING_STATUS.md`](rust-engine/PORTING_STATUS.md) for pinned commits, checksums, remaining modules, and validation requirements.
 
+## Website: Engine Chess
+
+A responsive browser UI for playing against the Rust UCI engine or running Rust-vs-Rust matches. It includes configurable time controls, adaptive clock-based search budgets, FEN/PGN tools, board themes, move history, and engine telemetry.
+
+Run instructions and the current integration limitations are documented in [website/README.md](website/README.md). The web bridge launches the native Rust binary locally; it does not silently substitute the separate Stockfish.js/WASM reference engine.
+
 ## Upstream
 
 - https://github.com/nmrugg/stockfish.js/tree/v19.0.1

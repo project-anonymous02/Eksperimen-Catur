@@ -1,0 +1,36 @@
+name: Engine Chess website CI
+
+on:
+  push:
+    paths:
+      - "website/**"
+      - "rust-engine/**"
+      - ".github/workflows/website.yml"
+  pull_request:
+    paths:
+      - "website/**"
+      - "rust-engine/**"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Rust engine
+        run: cargo build --release --manifest-path rust-engine/Cargo.toml
+      - name: Check JavaScript syntax
+        run: |
+          node --check website/server.js
+          node --check website/public/app.js
+      - name: Test bridge protocol and search limits
+        working-directory: website
+        run: npm test
