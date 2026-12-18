@@ -180,9 +180,8 @@ impl Searcher {
             let quiet = !Self::is_capture(board, mv) && mv.promotion().is_none();
             let mut child = board.clone();
             child.make_move(mv).expect("generated legal move must apply");
-            let score;
-            if index == 0 {
-                score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
+            let score = if index == 0 {
+                -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1)
             } else {
                 let reduction = if depth >= 3 && index >= 4 && quiet && !in_check { 1 } else { 0 };
                 let mut value = -self.negamax(&child, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1);
@@ -192,8 +191,8 @@ impl Searcher {
                 if !self.aborted && value > alpha && value < beta {
                     value = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
                 }
-                score = value;
-            }
+                value
+            };
             if self.aborted { return 0; }
             if score > best_score { best_score = score; best_move = Some(mv); }
             alpha = alpha.max(score);
