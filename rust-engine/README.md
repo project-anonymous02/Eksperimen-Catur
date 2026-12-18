@@ -19,6 +19,8 @@ The UCI executable and search now run on the in-repository native Rust `stockfis
     cargo test --release
     cargo clippy --all-targets -- -D warnings
 
+The integration suite also launches the real UCI executable and validates its handshake and returned legal move.
+
 ## Reference network
 
 `networks/nn-61e7af4bb97d.nnue` is the exact 1,166,381-byte Lite network named in the Stockfish.js wrapper. Its SHA-256 is recorded in `networks/SHA256SUMS`. It is preserved for the NNUE loader port; the current Rust executable does not yet load or evaluate it.
