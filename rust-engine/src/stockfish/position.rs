@@ -226,7 +226,7 @@ impl Position {
         for (sq,mask) in [("a1",WQ),("h1",WK),("a8",BQ),("h8",BK)] { if from==sq.parse().unwrap() || to==sq.parse().unwrap() { rights &= !mask; } }
         self.castling=rights;
         self.en_passant=None;
-        if piece==Piece::Pawn && (from.rank() as i8-to.rank() as i8).abs()==2 { self.en_passant=Square::from_file_rank(from.file(),((from.rank()+to.rank())/2) as u8); }
+        if piece==Piece::Pawn && (from.rank() as i8-to.rank() as i8).abs()==2 { self.en_passant=Square::from_file_rank(from.file(),(from.rank()+to.rank())/2); }
         self.halfmove=if piece==Piece::Pawn || captured.is_some(){0}else{self.halfmove.saturating_add(1)};
         if color==Color::Black { self.fullmove=self.fullmove.saturating_add(1); }
         self.side_to_move=color.opposite();
