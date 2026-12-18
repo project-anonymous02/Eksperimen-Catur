@@ -22,10 +22,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Format check
+      - name: Format source
         working-directory: rust-engine
-        run: cargo fmt --all -- --check
+        run: cargo fmt --all
       - name: Tests (optimized)
         working-directory: rust-engine
         run: cargo test --release

@@ -1,4 +1,4 @@
-use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece};
+use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece, Square};
 use std::collections::HashMap;
 use std::io::{self, BufRead};
 use std::str::FromStr;
@@ -78,6 +78,13 @@ impl Searcher {
             (board.pieces(Piece::Bishop) & *board.color_combined(Color::Black)).popcnt();
         if white_bishops >= 2 { white_score += 28; }
         if black_bishops >= 2 { white_score -= 28; }
+        for square in [Square::D4, Square::E4, Square::D5, Square::E5] {
+            match board.color_on(square) {
+                Some(Color::White) => white_score += 8,
+                Some(Color::Black) => white_score -= 8,
+                None => {}
+            }
+        }
         if board.side_to_move() == Color::White { white_score + 10 } else { -white_score + 10 }
     }
 
@@ -400,6 +407,16 @@ mod tests {
     #[test]
     fn rejects_illegal_uci_moves() {
         assert!(parse_position(&["startpos", "moves", "e2e5"]).is_err());
+    }
+
+    #[test]
+    fn finds_a_mate_in_one() {
+        let board = Board::from_str("7k/8/5KQ1/8/8/8/8/8 w - - 0 1").unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut searcher = Searcher::new(8, stop);
+        let best = searcher.find_best_move(&board, Limits { max_depth: 2, deadline: None }).unwrap();
+        let child = board.make_move_new(best);
+        assert_eq!(child.status(), BoardStatus::Checkmate);
     }
 
     #[test]

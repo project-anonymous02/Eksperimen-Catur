@@ -39,7 +39,7 @@ Example UCI session:
     cargo test --release
     cargo clippy --all-targets -- -D warnings
 
-The perft regression test checks standard initial-position counts through depth 3 (20, 400, 8,902). GitHub Actions runs formatting, tests, and Clippy.
+The perft regression test checks standard initial-position counts through depth 3 (20, 400, 8,902). GitHub Actions formats the source, then runs optimized tests and Clippy.
 
 ## Performance notes
 
