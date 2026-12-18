@@ -5,8 +5,8 @@ use stockfish_19_lite_rust::stockfish::{
 use std::collections::HashMap;
 use std::io::{self, BufRead};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
+    atomic::{AtomicBool, AtomicI32, Ordering},
+    mpsc, Arc,
 };
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -21,7 +21,7 @@ enum Bound { Exact, Lower, Upper }
 #[derive(Clone, Copy)]
 struct Entry { depth: i32, score: i32, bound: Bound, best: Option<Move> }
 
-struct Limits { max_depth: u8, deadline: Option<Instant> }
+struct Limits { max_depth: u8, deadline: Option<Instant>, threads: usize }
 
 struct Searcher {
     tt: HashMap<u64, Entry>,
@@ -211,6 +211,91 @@ impl Searcher {
         best_score
     }
 
+    fn parallel_root_search(
+        &mut self,
+        board: &Position,
+        moves: &[Move],
+        depth: i32,
+        alpha: i32,
+        beta: i32,
+        threads: usize,
+    ) -> Option<(i32, Move)> {
+        let first = *moves.first()?;
+        let mut first_child = board.clone();
+        first_child.make_move(first).ok()?;
+        let first_score = -self.negamax(&first_child, depth - 1, -beta, -alpha, 1);
+        if self.aborted { return None; }
+
+        let mut best_score = first_score;
+        let mut best_move = first;
+        let shared_alpha = Arc::new(AtomicI32::new(alpha.max(first_score).min(beta)));
+        if moves.len() > 1 && threads > 1 && shared_alpha.load(Ordering::Relaxed) < beta {
+            let worker_count = (threads - 1).min(moves.len() - 1);
+            let chunk_size = (moves.len() - 1).div_ceil(worker_count);
+            let (sender, receiver) = mpsc::channel();
+            let stop = Arc::clone(&self.stop);
+            let deadline = self.deadline;
+            let hash_mb = (self.max_entries.saturating_mul(64) / (1024 * 1024 * threads)).max(1);
+
+            thread::scope(|scope| {
+                for chunk in moves[1..].chunks(chunk_size) {
+                    let sender = sender.clone();
+                    let alpha_ref = Arc::clone(&shared_alpha);
+                    let worker_stop = Arc::clone(&stop);
+                    let worker_board = board.clone();
+                    let worker_moves = chunk.to_vec();
+                    scope.spawn(move || {
+                        let mut worker = Searcher::new(hash_mb, worker_stop);
+                        worker.deadline = deadline;
+                        let mut local_best: Option<(i32, Move)> = None;
+
+                        for mv in worker_moves {
+                            if worker.should_stop() { break; }
+                            let snapshot = alpha_ref.load(Ordering::Relaxed);
+                            if snapshot >= beta { break; }
+
+                            let mut child = worker_board.clone();
+                            if child.make_move(mv).is_err() { continue; }
+                            let mut score = -worker.negamax(
+                                &child, depth - 1, -snapshot - 1, -snapshot, 1,
+                            );
+                            if worker.aborted { break; }
+
+                            if score > snapshot && score < beta {
+                                let latest = alpha_ref.load(Ordering::Relaxed);
+                                if latest < beta {
+                                    score = -worker.negamax(&child, depth - 1, -beta, -latest, 1);
+                                    if worker.aborted { break; }
+                                }
+                            }
+
+                            let latest = alpha_ref.load(Ordering::Relaxed);
+                            if score > latest {
+                                alpha_ref.fetch_max(score.min(beta), Ordering::Relaxed);
+                            }
+                            if local_best.is_none_or(|(best, _)| score > best) {
+                                local_best = Some((score, mv));
+                            }
+                        }
+                        let _ = sender.send((local_best, worker.nodes, worker.aborted));
+                    });
+                }
+                drop(sender);
+                for (candidate, nodes, aborted) in receiver {
+                    self.nodes = self.nodes.saturating_add(nodes);
+                    if aborted { self.aborted = true; }
+                    if let Some((score, mv)) = candidate {
+                        if score > best_score {
+                            best_score = score;
+                            best_move = mv;
+                        }
+                    }
+                }
+            });
+        }
+        if self.aborted { None } else { Some((best_score, best_move)) }
+    }
+
     fn find_best_move(&mut self, board: &Position, limits: Limits) -> Option<Move> {
         self.deadline = limits.deadline;
         let mut best_move = board.legal_moves().first().copied();
@@ -223,8 +308,20 @@ impl Searcher {
             let window = if depth >= 4 { 35 } else { INF };
             let mut alpha = if window == INF { -INF } else { previous_score - window };
             let mut beta = if window == INF { INF } else { previous_score + window };
+            let tt_move = self.tt.get(&board.hash()).and_then(|entry| entry.best);
+            let root_moves = self.ordered_moves(board, board.legal_moves(), tt_move, 0);
+            let mut iteration_best = None;
             let score = loop {
-                let value = self.negamax(board, depth as i32, alpha, beta, 0);
+                let value = if limits.threads > 1 && root_moves.len() > 1 {
+                    match self.parallel_root_search(
+                        board, &root_moves, depth as i32, alpha, beta, limits.threads,
+                    ) {
+                        Some((score, mv)) => { iteration_best = Some(mv); score }
+                        None => break None,
+                    }
+                } else {
+                    self.negamax(board, depth as i32, alpha, beta, 0)
+                };
                 if self.aborted { break None; }
                 if value <= alpha && alpha > -INF { alpha = -INF; continue; }
                 if value >= beta && beta < INF { beta = INF; continue; }
@@ -232,7 +329,15 @@ impl Searcher {
             };
             let Some(score) = score else { break; };
             previous_score = score;
-            if let Some(entry) = self.tt.get(&board.hash()) {
+            if let Some(mv) = iteration_best {
+                best_move = Some(mv);
+                let bound = if score <= alpha { Bound::Upper }
+                    else if score >= beta { Bound::Lower } else { Bound::Exact };
+                if self.tt.len() >= self.max_entries { self.tt.clear(); }
+                self.tt.insert(board.hash(), Entry {
+                    depth: depth as i32, score: score_to_tt(score, 0), bound, best: Some(mv),
+                });
+            } else if let Some(entry) = self.tt.get(&board.hash()) {
                 if let Some(mv) = entry.best { best_move = Some(mv); }
             }
             let elapsed_ms = started.elapsed().as_millis().max(1) as u64;
@@ -260,7 +365,7 @@ fn parse_position(tokens: &[&str]) -> Result<Position, String> {
     Ok(board)
 }
 
-fn parse_go(tokens: &[&str], side: Color, overhead_ms: u64) -> Limits {
+fn parse_go(tokens: &[&str], side: Color, overhead_ms: u64, threads: usize) -> Limits {
     let mut values = HashMap::<&str, u64>::new();
     let mut infinite = false;
     let mut depth = None;
@@ -287,7 +392,7 @@ fn parse_go(tokens: &[&str], side: Color, overhead_ms: u64) -> Limits {
             Instant::now() + Duration::from_millis(allocation)
         })
     };
-    Limits { max_depth, deadline }
+    Limits { max_depth, deadline, threads: threads.clamp(1, 8) }
 }
 
 fn stop_search(handle: &mut Option<JoinHandle<()>>, active_stop: &mut Option<Arc<AtomicBool>>) {
@@ -300,6 +405,7 @@ fn main() {
     let mut board = Position::default();
     let mut hash_mb = 32usize;
     let mut move_overhead_ms = 30u64;
+    let mut threads = thread::available_parallelism().map_or(1, |count| count.get()).clamp(1, 8);
     let mut search_thread: Option<JoinHandle<()>> = None;
     let mut active_stop: Option<Arc<AtomicBool>> = None;
     for line in stdin.lock().lines() {
@@ -314,7 +420,7 @@ fn main() {
                 println!("info string Native Rust position and search prototype; NNUE inference is not yet ported.");
                 println!("option name Hash type spin default 32 min 1 max 2048");
                 println!("option name Move Overhead type spin default 30 min 0 max 5000");
-                println!("option name Threads type spin default 1 min 1 max 1");
+                println!("option name Threads type spin default {} min 1 max 8", threads);
                 println!("uciok");
             }
             "isready" => println!("readyok"),
@@ -324,6 +430,7 @@ fn main() {
                     let value = value.parse::<usize>().unwrap_or(0);
                     if name == "name Hash" { hash_mb = value.clamp(1, 2048); }
                     else if name == "name Move Overhead" { move_overhead_ms = value.min(5000) as u64; }
+                    else if name == "name Threads" { threads = value.clamp(1, 8); }
                 }
             }
             "ucinewgame" => stop_search(&mut search_thread, &mut active_stop),
@@ -333,7 +440,7 @@ fn main() {
             }
             "go" => {
                 stop_search(&mut search_thread, &mut active_stop);
-                let limits = parse_go(&args, board.side_to_move(), move_overhead_ms);
+                let limits = parse_go(&args, board.side_to_move(), move_overhead_ms, threads);
                 let position = board.clone();
                 let stop = Arc::new(AtomicBool::new(false));
                 let worker_stop = Arc::clone(&stop);
@@ -379,7 +486,7 @@ mod tests {
         let board = Position::from_fen("7k/8/5KQ1/8/8/8/8/8 w - - 0 1").unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let mut searcher = Searcher::new(8, stop);
-        let best = searcher.find_best_move(&board, Limits { max_depth: 2, deadline: None }).unwrap();
+        let best = searcher.find_best_move(&board, Limits { max_depth: 2, deadline: None, threads: 2 }).unwrap();
         let mut child = board.clone(); child.make_legal_move(best).unwrap();
         assert!(child.legal_moves().is_empty());
         assert!(child.in_check(child.side_to_move()));
@@ -402,11 +509,22 @@ mod tests {
     }
 
     #[test]
+    fn parallel_search_returns_a_legal_move() {
+        let board = Position::default();
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut searcher = Searcher::new(8, stop);
+        let best = searcher.find_best_move(&board, Limits {
+            max_depth: 3, deadline: None, threads: 2,
+        }).unwrap();
+        assert!(board.legal_moves().contains(&best));
+    }
+
+    #[test]
     fn search_returns_a_legal_move() {
         let board = Position::default();
         let stop = Arc::new(AtomicBool::new(false));
         let mut searcher = Searcher::new(8, stop);
-        let best = searcher.find_best_move(&board, Limits { max_depth: 3, deadline: None }).unwrap();
+        let best = searcher.find_best_move(&board, Limits { max_depth: 3, deadline: None, threads: 1 }).unwrap();
         assert!(board.legal_moves().contains(&best));
     }
 }

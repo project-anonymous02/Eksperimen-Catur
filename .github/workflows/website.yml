@@ -33,6 +33,8 @@ jobs:
           node-version: 22
       - name: Build Rust engine
         run: cargo build --release --manifest-path rust-engine/Cargo.toml
+      - name: Test Rust engine
+        run: cargo test --manifest-path rust-engine/Cargo.toml
       - name: Package engine for Vercel function
         run: |
           mkdir -p website/bin

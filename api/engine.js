@@ -1,11 +1,13 @@
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { spawn } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 
 export const maxDuration = 300;
 const ENGINE = path.join(process.cwd(), 'website', 'bin', 'stockfish-19-lite-rust');
+const SERVER_CPU_THREADS = Math.max(1, Math.min(8, availableParallelism()));
 const validUci = value => typeof value === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(value);
 const clamp = (value, min, max, fallback) => Math.max(min, Math.min(max, Number.isFinite(Number(value)) ? Number(value) : fallback));
 
@@ -42,7 +44,7 @@ class UciEngine {
     this.write('uci');
   }
   write(command) { if (this.process && this.process.stdin.writable && !this.process.killed) this.process.stdin.write(command + '\n'); }
-  configure(config) { this.write('setoption name Hash value ' + clamp(config.hashMb, 1, 2048, 32)); this.write('setoption name Move Overhead value ' + clamp(config.moveOverheadMs, 0, 5000, 30)); }
+  configure(config) { this.write('setoption name Hash value ' + clamp(config.hashMb, 1, 2048, 32)); this.write('setoption name Move Overhead value ' + clamp(config.moveOverheadMs, 0, 5000, 30)); this.write('setoption name Threads value ' + clamp(config.threads, 1, 8, 1)); }
   position(fen, moves) { this.write((fen ? 'position fen ' + fen : 'position startpos') + (moves.length ? ' moves ' + moves.join(' ') : '')); }
   go(config, clocks, color) { this.write(buildGoCommand(config, clocks, color)); }
   stop() { this.write('stop'); }
@@ -83,8 +85,13 @@ wss.on('connection', (ws, request) => {
       if (!fs.existsSync(ENGINE)) { send({ type: 'error', message: 'Rust engine binary tidak tersedia pada deployment ini.' }); return; }
       const config = message.config || {}, mode = config.mode === 'engine' ? 'engine' : 'human', humanColor = config.humanColor === 'black' ? 'black' : 'white';
       const initialMs = clamp(config.initialMs, 0, 86400000, 300000), incrementMs = clamp(config.incrementMs, 0, 60000, 0);
-      game = { config: { ...config, initialMs, incrementMs, hashMb: clamp(config.hashMb, 1, 2048, 32), moveOverheadMs: clamp(config.moveOverheadMs, 0, 5000, 30) }, mode, humanColor, paused: false, moves: [], startFen: typeof message.startFen === 'string' && message.startFen.length < 256 ? message.startFen : null, engineStarts: Boolean(message.engineStarts), startSide: message.sideToMove === 'black' ? 'black' : 'white', clocks: { wtime: initialMs, btime: initialMs, winc: incrementMs, binc: incrementMs }, engines: [], busy: false };
-      const current = game, count = mode === 'engine' ? 2 : 1;
+      const count = mode === 'engine' ? 2 : 1;
+      const maxThreadsPerEngine = Math.max(1, Math.floor(SERVER_CPU_THREADS / count));
+      const requestedThreads = config.threads === undefined || config.threads === null || config.threads === 'auto'
+        ? maxThreadsPerEngine : clamp(config.threads, 1, 8, maxThreadsPerEngine);
+      const threads = Math.min(requestedThreads, maxThreadsPerEngine);
+      game = { config: { ...config, initialMs, incrementMs, threads, initialThreads: threads, hashMb: clamp(config.hashMb, 1, 2048, 32), moveOverheadMs: clamp(config.moveOverheadMs, 0, 5000, 30) }, mode, humanColor, paused: false, moves: [], startFen: typeof message.startFen === 'string' && message.startFen.length < 256 ? message.startFen : null, engineStarts: Boolean(message.engineStarts), startSide: message.sideToMove === 'black' ? 'black' : 'white', clocks: { wtime: initialMs, btime: initialMs, winc: incrementMs, binc: incrementMs }, engines: [], busy: false };
+      const current = game;
       for (let i = 0; i < count; i++) {
         const color = mode === 'engine' ? (i === 0 ? 'white' : 'black') : (humanColor === 'white' ? 'black' : 'white');
         current.engines.push(new UciEngine(line => onEngineLine(i, color, line), code => send({ type: 'engineExit', code })));
@@ -92,7 +99,7 @@ wss.on('connection', (ws, request) => {
       await Promise.all(current.engines.map(engine => engine.ready));
       if (game !== current || closed) return;
       current.engines.forEach(engine => engine.configure(current.config));
-      send({ type: 'ready', mode, engineCount: count, engineName: 'Stockfish 19 Lite · Rust (experimental)' });
+      send({ type: 'ready', mode, engineCount: count, threadsPerEngine: threads, totalThreads: threads * count, serverCapacity: SERVER_CPU_THREADS, engineName: 'Stockfish 19 Lite · Rust (experimental, server-side)' });
       if (mode === 'engine' || current.engineStarts) requestEngineMove(current.startSide);
     }
     function normalizeClocks(value, fallback) {

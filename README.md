@@ -28,3 +28,5 @@ Stockfish and Stockfish.js are GPL-3.0. The corresponding license is included at
 ## Vercel deployment
 
 Engine Chess is configured for Vercel from the repository root. Its build compiles the Rust engine for the Vercel Linux runtime, publishes the browser UI, and bundles the binary into the WebSocket Function at /api/engine. See website/README.md for the runtime limits and local instructions.
+
+The hosted Engine Chess UI sends commands to a Vercel Function. The Rust chess engine is compiled for and executed inside the Vercel runtime, not in the visitor's browser. Its UCI Threads option performs parallel root search and is capped to the CPU resources available to the function.
