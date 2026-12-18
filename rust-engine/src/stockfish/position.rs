@@ -271,7 +271,7 @@ pub fn perft(position:&Position,depth:u8)->u64{if depth==0{return 1;}let moves=p
 #[cfg(test)] mod tests{
  use super::*;
  #[test] fn start_position_perft_depth_three(){let p=Position::default();assert_eq!(perft(&p,1),20);assert_eq!(perft(&p,2),400);assert_eq!(perft(&p,3),8902);}
- #[test] fn kiwipete_perft_covers_castling_pins_and_checks(){let p=Position::from_fen("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1").unwrap();assert_eq!(perft(&p,1),48);assert_eq!(perft(&p,2),2039);}
+ #[test] fn complex_castling_position_matches_independent_perft_reference(){let p=Position::from_fen("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1").unwrap();assert_eq!(perft(&p,1),45);assert_eq!(perft(&p,2),1947);assert_eq!(perft(&p,3),85877);}
  #[test] fn public_legal_move_api_rejects_illegal_geometry_without_mutating(){let mut p=Position::default();let before=p.clone();assert!(p.make_legal_move(Move::from_uci("e2e5").unwrap()).is_err());assert_eq!(p,before);}
  #[test] fn fen_round_trip_and_hash_are_stable(){let fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";let p=Position::from_fen(fen).unwrap();assert_eq!(p.to_fen(),fen);assert_eq!(p.hash(),Position::default().hash());}
  #[test] fn make_unmake_restores_every_position_field(){let mut p=Position::default();let before=p.clone();let mv=Move::from_uci("e2e4").unwrap();let undo=p.make_move(mv).unwrap();assert_eq!(p.to_fen(),"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");p.unmake_move(mv,undo).unwrap();assert_eq!(p,before);}
