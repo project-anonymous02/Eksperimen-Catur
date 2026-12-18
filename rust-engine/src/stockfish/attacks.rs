@@ -98,7 +98,9 @@ mod tests {
         assert!(white.contains("e5".parse().unwrap()));
         assert!(black.contains("c3".parse().unwrap()));
         assert!(black.contains("e3".parse().unwrap()));
-        assert_eq!(pawn_attacks("a8".parse().unwrap(), Color::White).count(), 1);
+        assert_eq!(pawn_attacks("a7".parse().unwrap(), Color::White).count(), 1);
+        assert!(pawn_attacks("a7".parse().unwrap(), Color::White).contains("b8".parse().unwrap()));
+        assert!(pawn_attacks("a8".parse().unwrap(), Color::White).is_empty());
     }
 
     #[test]

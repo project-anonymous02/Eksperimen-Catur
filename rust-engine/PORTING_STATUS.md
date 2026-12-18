@@ -24,12 +24,13 @@ The Lite build is not simply the full engine with a smaller executable: it uses 
 - Hash-based transposition table and killer-move ordering.
 - Foundational Rust types: `Color`, `Piece`, `Square`, compact 16-bit `Move`, and `Bitboard`.
 - Rust attack generation for pawns, knights, kings, rooks, bishops, and queens, with blocker-aware sliding rays. This is a correctness-first ray implementation, not yet Stockfish magic-bitboard tables.
+- A native Rust `Position` model with FEN parsing/serialization, side-to-move, castling/en-passant state, legal move filtering, make/unmake, deterministic position hashing, and perft regression tests. This is a first correctness core, not yet Stockfish’s optimized `Position` implementation.
 - Unit tests for square parsing, move encoding, bitboard shifts, perft, UCI move validation, mate-in-one, and mate-score TT normalization.
 
 ### Not yet ported from Stockfish 19 Lite
 
 - Stockfish's `Position` state model, incremental Zobrist keys, castling/en-passant state and repetition handling.
-- Stockfish's full legal move generator, attack tables, move picker and history/countermove heuristics.
+- Stockfish's optimized legal move generator, magic/pext attack tables, move picker and history/countermove heuristics. The new Position module is a correctness-first independent implementation, not a translation of Stockfish internals.
 - The Lite NNUE architecture, network file parser, feature transformer, accumulator, and inference kernels.
 - Stockfish's production search stack, time manager, threading model, and complete UCI option behavior.
 
@@ -37,7 +38,7 @@ The current search executable still uses the Rust `chess` crate for board rules 
 
 ## Porting milestones
 
-1. **Rust foundation** - primitive types, packed moves, bitboards, attack generation, and correctness tests. (In progress; core primitives and reference attack functions are present.)
+1. **Rust foundation** - primitive types, packed moves, bitboards, attack generation, position state, make/unmake, and correctness tests. (Partially implemented; native position core exists, but broader perft and differential validation are still required.)
 2. **Position core** - port board state, attacks, make/unmake, legal moves, castling, en passant, hashing, and repetition.
 3. **Lite NNUE** - reproduce the exact Lite network architecture and inference, including accumulator updates; validate evaluations against the reference engine.
 4. **Search parity** - port move ordering, pruning, extensions, transposition-table semantics, time management, and UCI behavior.
