@@ -38,3 +38,9 @@ This UI is connected to the repository's native Rust UCI prototype. The project 
 ## Piece artwork
 
 The Colin M.L. Burnett (Cburnett) piece artwork is sourced from Wikimedia Commons and used under CC BY-SA 3.0. Attribution details are in ATTRIBUTION.md.
+
+## Deploy to Vercel
+
+The repository root is the Vercel project root. The Vercel build compiles the native Rust engine and publishes website/public as the static output. The /api/engine WebSocket Function launches one or two Rust UCI processes per match. Vercel Functions have a maximum invocation duration, so very long live matches can disconnect when the platform ends the WebSocket invocation; restart the match to reconnect. The browser UI and engine must both be deployed from the same commit.
+
+The hosted engine binary is built for Vercel's Linux runtime during deployment and bundled into the WebSocket Function. This is not a persistent dedicated engine server; concurrency is limited by the Vercel plan and function resources.

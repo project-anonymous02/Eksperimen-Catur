@@ -24,3 +24,7 @@ Run instructions and the current integration limitations are documented in [webs
 ## License
 
 Stockfish and Stockfish.js are GPL-3.0. The corresponding license is included at `LICENSES/Stockfish-COPYING.txt`. Network attribution is recorded in `rust-engine/networks/README.md`.
+
+## Vercel deployment
+
+Engine Chess is configured for Vercel from the repository root. Its build compiles the Rust engine for the Vercel Linux runtime, publishes the browser UI, and bundles the binary into the WebSocket Function at /api/engine. See website/README.md for the runtime limits and local instructions.

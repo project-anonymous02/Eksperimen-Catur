@@ -3,11 +3,17 @@ name: Engine Chess website CI
 on:
   push:
     paths:
+      - "api/**"
+      - "package.json"
+      - "vercel.json"
       - "website/**"
       - "rust-engine/**"
       - ".github/workflows/website.yml"
   pull_request:
     paths:
+      - "api/**"
+      - "package.json"
+      - "vercel.json"
       - "website/**"
       - "rust-engine/**"
       - ".github/workflows/website.yml"
@@ -27,10 +33,20 @@ jobs:
           node-version: 22
       - name: Build Rust engine
         run: cargo build --release --manifest-path rust-engine/Cargo.toml
+      - name: Package engine for Vercel function
+        run: |
+          mkdir -p website/bin
+          install -m 755 rust-engine/target/release/stockfish-19-lite-rust website/bin/stockfish-19-lite-rust
+      - name: Install Node dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Check JavaScript syntax
         run: |
+          node --check api/engine.js
+          node --check api/engine.test.js
           node --check website/server.js
           node --check website/public/app.js
-      - name: Test bridge protocol and search limits
+      - name: Test Vercel WebSocket to Rust UCI integration
+        run: npm test
+      - name: Test local bridge
         working-directory: website
         run: npm test

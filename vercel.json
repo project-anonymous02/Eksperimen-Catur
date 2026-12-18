@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": "website/public",
+  "functions": {
+    "api/engine.js": {
+      "maxDuration": 300,
+      "includeFiles": "website/bin/stockfish-19-lite-rust"
+    }
+  }
+}
