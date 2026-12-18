@@ -2,10 +2,15 @@
   "name": "engine-chess-vercel",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "vercel-build": "bash website/vercel-build.sh",
     "test": "node --test api/*.test.js"
   },
-  "dependencies": { "ws": "^8.18.0" }
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "description": "Engine Chess website powered by the original Stockfish.js 19 Lite WASM build"
 }

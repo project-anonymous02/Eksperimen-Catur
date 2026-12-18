@@ -2,7 +2,12 @@
   "name": "engine-chess",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser interface for the experimental Stockfish 19 Lite Rust engine.",
-  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" },
-  "engines": { "node": ">=20" }
+  "description": "Responsive web interface for the original Stockfish.js 19 Lite WASM engine",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

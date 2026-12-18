@@ -6,7 +6,7 @@
   "functions": {
     "api/engine.js": {
       "maxDuration": 300,
-      "includeFiles": "website/bin/stockfish-19-lite-rust"
+      "includeFiles": "engine/**"
     }
   }
 }

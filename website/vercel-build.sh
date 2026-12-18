@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if ! command -v cargo >/dev/null 2>&1; then
-  echo "Rust toolchain missing; installing stable Rust"
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-  source "$HOME/.cargo/env"
-fi
-cargo build --release --manifest-path rust-engine/Cargo.toml
-mkdir -p website/bin
-install -m 755 rust-engine/target/release/stockfish-19-lite-rust website/bin/stockfish-19-lite-rust
-echo "Built Rust UCI engine for Vercel Function"
+
+ENGINE_JS="engine/stockfish-19-lite-single.js"
+ENGINE_WASM="engine/stockfish-19-lite-single.wasm"
+
+for asset in "$ENGINE_JS" "$ENGINE_WASM" "engine/package.json"; do
+  if [[ ! -s "$asset" ]]; then
+    echo "Missing original Stockfish asset: $asset" >&2
+    exit 1
+  fi
+done
+
+grep '  engine/stockfish-19-lite-single' SHA256SUMS | sha256sum --check
+node --check api/engine.js
+node --check website/public/app.js
+printf 'Verified original Stockfish.js 19.0.1 Lite WASM assets (%s bytes).\n' "$(wc -c < "$ENGINE_WASM" | tr -d ' ')"
