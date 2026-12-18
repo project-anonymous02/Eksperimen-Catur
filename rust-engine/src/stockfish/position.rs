@@ -188,12 +188,22 @@ impl Position {
         self.pseudo_moves().into_iter().filter(|mv| { let mut next=self.clone(); next.make_move(*mv).is_ok() && !next.in_check(mover) }).collect()
     }
 
+    pub fn make_legal_move(&mut self, mv: Move) -> Result<Undo,String> {
+        if !self.legal_moves().contains(&mv) { return Err("move is not legal in this position".into()); }
+        self.make_move(mv)
+    }
+
     pub fn make_move(&mut self, mv: Move) -> Result<Undo,String> {
         let from=mv.from().ok_or("null move is not a legal chess move")?;
         let to=mv.to().ok_or("invalid move destination")?;
         let (color,piece)=self.piece_at(from).ok_or("source square is empty")?;
         if color!=self.side_to_move { return Err("move source belongs to the opponent".into()); }
         if self.piece_at(to).is_some_and(|(c,_)|c==color) { return Err("cannot capture own piece".into()); }
+        if piece==Piece::King && (from.file() as i8-to.file() as i8).abs()==2 {
+            let rook_file=if to.file()==6 {7} else if to.file()==2 {0} else {return Err("invalid castling destination".into())};
+            let rook_square=Square::from_file_rank(rook_file,from.rank()).unwrap();
+            if self.piece_at(rook_square)!=Some((color,Piece::Rook)) { return Err("castling rook is missing".into()); }
+        }
         let undo=Undo { captured: self.piece_at(to), captured_square: Some(to), castling:self.castling, en_passant:self.en_passant, halfmove:self.halfmove, fullmove:self.fullmove, hash:self.hash };
         self.board[from.index() as usize]=None;
         let mut captured=undo.captured;
@@ -261,6 +271,8 @@ pub fn perft(position:&Position,depth:u8)->u64{if depth==0{return 1;}let moves=p
 #[cfg(test)] mod tests{
  use super::*;
  #[test] fn start_position_perft_depth_three(){let p=Position::default();assert_eq!(perft(&p,1),20);assert_eq!(perft(&p,2),400);assert_eq!(perft(&p,3),8902);}
+ #[test] fn kiwipete_perft_covers_castling_pins_and_checks(){let p=Position::from_fen("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1").unwrap();assert_eq!(perft(&p,1),48);assert_eq!(perft(&p,2),2039);}
+ #[test] fn public_legal_move_api_rejects_illegal_geometry_without_mutating(){let mut p=Position::default();let before=p.clone();assert!(p.make_legal_move(Move::from_uci("e2e5").unwrap()).is_err());assert_eq!(p,before);}
  #[test] fn fen_round_trip_and_hash_are_stable(){let fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";let p=Position::from_fen(fen).unwrap();assert_eq!(p.to_fen(),fen);assert_eq!(p.hash(),Position::default().hash());}
  #[test] fn make_unmake_restores_every_position_field(){let mut p=Position::default();let before=p.clone();let mv=Move::from_uci("e2e4").unwrap();let undo=p.make_move(mv).unwrap();assert_eq!(p.to_fen(),"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");p.unmake_move(mv,undo).unwrap();assert_eq!(p,before);}
  #[test] fn castling_rights_and_rook_move_are_applied_and_undone(){let mut p=Position::from_fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1").unwrap();let before=p.clone();let mv=Move::from_uci("e1g1").unwrap();assert!(p.legal_moves().contains(&mv));let undo=p.make_move(mv).unwrap();assert_eq!(p.piece_at("f1".parse().unwrap()),Some((Color::White,Piece::Rook)));p.unmake_move(mv,undo).unwrap();assert_eq!(p,before);}
